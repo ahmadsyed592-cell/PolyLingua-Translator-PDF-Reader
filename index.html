@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PolyLingua: translator and PDF reader</title>
+<meta name="description" content="A standalone French, English and Urdu translator and book reader that runs in Chrome or Edge without any AI account.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b2d8c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0c1424);--card:light-dark(#fff,#15203a);--ink:light-dark(#0d1730,#eef2fb);--soft:light-dark(#5a6680,#a5b0c8);--line:light-dark(#dde3ef,#263354);--blue:#1f4fd1;--deep:light-dark(#0b2d8c,#0a1a4d);--red:#e1343f;--hl:light-dark(#fff1c2,#4a3d10);--say:light-dark(#d9e4ff,#24407f);--tr:light-dark(#0b2d8c,#9fb8ff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:12px;min-height:44px;padding:0 16px;background:var(--card);border:1px solid var(--line);font-weight:600}
+select,input[type=text],input[type=email],input[type=search]{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:var(--bg);font-size:16px}
+select{font-weight:600}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible,.w:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+[lang=ur]{font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq","Urdu Typesetting",serif;line-height:2.3}
+header{background:var(--deep);color:#fff;padding:16px 16px 0}
+.wrap{max-width:1240px;margin:0 auto}
+h1{margin:0;font-size:clamp(24px,4vw,36px);line-height:1.05}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:end}
+#engine{font-size:14px;opacity:.85}
+nav{display:flex;gap:4px;margin-top:14px;overflow-x:auto}
+nav button{background:none;border:0;color:#fff;border-radius:12px 12px 0 0;opacity:.8;flex:none}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+main{padding:20px 16px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+@media(max-width:960px){.grid{grid-template-columns:minmax(0,1fr)}}
+.dir{display:grid;grid-template-columns:minmax(0,1fr) 52px minmax(0,1fr);gap:8px;align-items:end;margin-bottom:14px}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--soft);font-weight:500}
+.dir select{font-size:18px;width:100%}
+.swap{padding:0;font-size:20px}
+.input{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:600px){.input{grid-template-columns:minmax(0,1fr)}}
+.micbox{display:flex;flex-direction:column;align-items:center;gap:8px}
+#mic{width:112px;height:112px;border-radius:50%;background:var(--red);color:#fff;border:0;display:grid;place-items:center;box-shadow:0 10px 24px -8px #e1343f99}
+#mic svg{width:44px;height:44px}
+#mic.on{animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #e1343f88}70%{box-shadow:0 0 0 22px #e1343f00}100%{box-shadow:0 0 0 0 #e1343f00}}
+@media(prefers-reduced-motion:reduce){#mic.on{animation:none;outline:4px solid var(--red);outline-offset:4px}}
+#timer{font-variant-numeric:tabular-nums;font-weight:600;color:var(--soft)}
+.bar{height:6px;width:112px;background:var(--line);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--red)}
+textarea{width:100%;min-height:170px;resize:vertical;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--bg);font-size:17px;line-height:1.6}
+.partial{color:var(--soft);font-style:italic;min-height:1.5em;font-size:15px;margin-top:6px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.note{font-size:14px;color:var(--soft);margin:8px 0 0}
+.status{font-size:15px;color:var(--soft)}
+.result{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.pane{border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--bg)}
+.pane h3{margin:0 0 6px;font-size:15px;color:var(--soft);font-weight:600;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.txt{font-size:18px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.txt[lang=ur]{font-size:20px;line-height:2.4}
+.s.now{background:var(--say);border-radius:4px}
+.w{cursor:pointer;border-radius:4px}.w:hover{background:var(--hl)}.w.sel{background:var(--blue);color:#fff}
+.play{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.play button{min-height:40px;padding:0 12px;font-size:15px}
+.play button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+h2{margin:0 0 10px;font-size:20px}
+.list{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px;max-height:70vh;overflow:auto}
+.list li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;background:var(--bg)}
+.list li.cur{border-color:var(--blue);box-shadow:inset 4px 0 0 var(--blue)}
+.list li b{display:block;font-size:13px;color:var(--soft);font-weight:600}
+.list li span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px}
+.empty{color:var(--soft);font-size:15px;cursor:default!important}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:28px;text-align:center;background:var(--bg)}
+.drop.over{border-color:var(--blue)}
+.drop strong{display:block;font-size:18px;margin-bottom:4px}
+.rbar{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rbar .sp{flex:1}
+#pageNo{font-variant-numeric:tabular-nums;font-weight:600}
+.pg{display:grid;gap:4px;margin-top:8px}
+.para{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;padding:12px 0;border-bottom:1px solid var(--line)}
+.para.only{grid-template-columns:minmax(0,1fr)}
+@media(max-width:700px){.para{grid-template-columns:minmax(0,1fr);gap:6px}}
+.para .t2{color:var(--tr)}
+.para .wait{color:var(--soft);font-style:italic;font-size:15px}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--blue);width:0}
+.set{display:grid;gap:16px;max-width:720px}
+.set fieldset{border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px}
+.set legend{font-weight:700;padding:0 6px}
+input[type=range]{width:100%;min-height:44px}
+.chk{display:flex;gap:10px;align-items:center}
+.chk input{width:22px;height:22px}
+#pop{position:fixed;z-index:10;width:min(360px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 20px 40px -12px #0008;display:none;max-height:80vh;overflow:auto}
+#pop h4{margin:0;font-size:22px;padding-right:32px}
+#pop p{margin:6px 0 0}
+#pop a{color:var(--tr)}
+#pop .x{position:absolute;top:8px;right:8px;min-height:36px;width:36px;padding:0;border:0;background:none;font-size:22px}
+.danger{color:var(--red)}
+[hidden]{display:none!important}
+/* Formality */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);flex-wrap:wrap}
+.seg button{border:0;border-radius:0;background:none;min-height:42px;padding:0 14px}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.opts{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px}
+.badge{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;margin:4px 0 8px}
+.badge.f{background:light-dark(#dfe8ff,#1d336b);color:var(--tr)}
+.badge.i{background:light-dark(#ffe1e3,#5a1d22);color:light-dark(#a3141e,#ffb3b8)}
+.badge.m{background:light-dark(#eee6ff,#3a2a66)}
+.badge.n{background:var(--line);color:var(--soft)}
+.fmwhy{font-size:13px;color:var(--soft);margin:-4px 0 8px}
+.showfm .fm-f{text-decoration:underline 2px var(--blue);text-underline-offset:4px}
+.showfm .fm-i{text-decoration:underline 2px var(--red);text-decoration-style:wavy;text-underline-offset:4px}
+.roman{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:16px;color:var(--soft)}
+/* Highlights */
+.hl-y{background:#ffe86b;color:#1a1a1a}.hl-g{background:#9df0a8;color:#1a1a1a}.hl-p{background:#ffb3d1;color:#1a1a1a}.hl-b{background:#a9d3ff;color:#1a1a1a}
+.hl-y,.hl-g,.hl-p,.hl-b{border-radius:2px}
+.dot{width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;border:2px solid var(--line)}
+.dot[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--card) inset}
+#selbar{position:fixed;z-index:11;display:none;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 12px 30px -10px #0008;flex-wrap:wrap;max-width:calc(100vw - 24px)}
+#selbar button{min-height:40px;font-size:14px;padding:0 10px}
+#selbar .dot{width:32px;height:32px;min-height:32px}
+.hlmode #page .s{cursor:cell}
+.ptools{display:flex;gap:6px;flex-wrap:wrap;grid-column:1/-1}
+.ptools button{min-height:34px;font-size:13px;padding:0 10px;border-radius:10px;color:var(--soft)}
+#hlPanel{margin-top:14px}
+#hlList{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
+#hlList li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);border-left-width:8px}
+#hlList li.c-y{border-left-color:#ffd60a}#hlList li.c-g{border-left-color:#34c759}#hlList li.c-p{border-left-color:#ff5c9a}#hlList li.c-b{border-left-color:#3d9bff}
+#hlList .meta{font-size:13px;color:var(--soft);font-weight:600}
+#hlList input{width:100%;margin-top:6px}
+#hlList .play button{min-height:36px;font-size:14px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><h1>PolyLingua<small style="display:block;font-size:15px;font-weight:400;opacity:.85;margin-top:4px">French · English · Urdu translator and PDF reader</small></h1><div id="engine">Checking translation engines…</div></div>
+  <nav role="tablist">
+    <button role="tab" data-tab="talk" aria-selected="true">Translate</button>
+    <button role="tab" data-tab="books" aria-selected="false">Books &amp; documents</button>
+    <button role="tab" data-tab="settings" aria-selected="false">Voice &amp; settings</button>
+  </nav>
+</div></header>
+
+<main><div class="wrap">
+
+<!-- ============ TRANSLATE ============ -->
+<section id="tab-talk" class="grid">
+  <div class="card">
+    <div class="dir">
+      <label class="f">From<select id="fromS"></select></label>
+      <button class="swap" id="swap" aria-label="Swap languages">⇄</button>
+      <label class="f">To<select id="toS"></select></label>
+    </div>
+    <div class="opts">
+      <label class="f">Style of the translation<span class="seg" id="styleSeg" role="group" aria-label="Style"><button data-v="std">Standard</button><button data-v="formal">Formal</button><button data-v="informal">Informal</button><button data-v="both">Formal and informal</button></span></label>
+      <label class="f chk" style="display:flex"><input type="checkbox" id="romanChk"> Also show Urdu in Roman Urdu</label>
+      <label class="f chk" style="display:flex"><input type="checkbox" id="fmChk"> Underline formal and informal words</label>
+    </div>
+    <p class="note" id="aiNote" style="margin:-6px 0 12px"></p>
+    <div class="input">
+      <div class="micbox">
+        <button id="mic" aria-label="Start speaking"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg></button>
+        <div id="timer">0:00 / 5:00</div>
+        <div class="bar"><i id="tbar"></i></div>
+      </div>
+      <div>
+        <label for="src" class="note" style="display:block;margin:0 0 6px">Speak with the red button, or type or paste text</label>
+        <textarea id="src" dir="auto"></textarea>
+        <div class="partial" id="partial" aria-live="polite"></div>
+        <div class="row">
+          <button class="primary" id="go">Translate and save</button>
+          <button id="clear">Clear</button>
+          <span class="status" id="status" aria-live="polite"></span>
+        </div>
+        <p class="note" id="micnote"></p>
+      </div>
+    </div>
+    <div class="result" id="result" hidden></div>
+    <p class="note" id="tip" hidden>Tap any word to see its meaning. The sentence being read aloud is highlighted.</p>
+  </div>
+  <aside class="card">
+    <h2>Saved translations</h2>
+    <input id="search" type="search" placeholder="Search saved text" aria-label="Search saved translations" style="width:100%">
+    <ul class="list" id="hist"></ul>
+    <p class="note">Saved on this device only.</p>
+  </aside>
+</section>
+
+<!-- ============ BOOKS ============ -->
+<section id="tab-books" hidden>
+  <div id="library" class="grid">
+    <div class="card">
+      <h2>Read a book or document</h2>
+      <label class="drop" id="drop">
+        <strong>Choose a file or drop it here</strong>
+        <span class="note">PDF, EPUB, Word (.docx) or text (.txt). It stays on this device.</span>
+        <input type="file" id="file" accept=".pdf,.epub,.docx,.txt,.text,.md,application/pdf,application/epub+zip" style="display:block;margin:14px auto 0">
+      </label>
+      <div class="dir" style="margin-top:16px">
+        <label class="f">Book language<select id="bFrom"></select></label>
+        <span></span>
+        <label class="f">Translate into<select id="bTo"></select></label>
+      </div>
+      <p class="status" id="bStatus" aria-live="polite"></p>
+      <div class="prog" id="bProg" hidden><i></i></div>
+      <h2 style="margin-top:24px">Free books online</h2>
+      <p class="note" style="margin:0 0 10px">Search thousands of free, public-domain books and open them here with translation.</p>
+      <div class="row" style="margin:0">
+        <select id="libSrc" aria-label="Library"><option value="ws-fr">Wikisource (French books)</option><option value="ws-en">Wikisource (English books)</option><option value="gut">Project Gutenberg</option></select>
+        <input type="search" id="libQ" placeholder="Title or author, e.g. Les Misérables, Jules Verne" aria-label="Search books" style="flex:1;min-width:200px">
+        <button class="primary" id="libGo">Search</button>
+      </div>
+      <ul class="list" id="libRes"></ul>
+    </div>
+    <aside class="card">
+      <h2>My books</h2>
+      <ul class="list" id="books"></ul>
+    </aside>
+  </div>
+
+  <div id="reader" class="card" hidden>
+    <div class="rbar">
+      <button id="back">← Library</button>
+      <button id="prev" aria-label="Previous page">‹</button>
+      <span id="pageNo"></span>
+      <button id="next" aria-label="Next page">›</button>
+      <span class="sp"></span>
+      <label class="f" style="display:flex;align-items:center;gap:6px">Read aloud
+        <select id="readMode"><option value="src">Original</option><option value="tr">Translation</option><option value="both">Both, sentence by sentence</option></select></label>
+      <button class="primary" id="readBtn">▶ Read</button>
+      <button id="slowBtn">Slow</button>
+      <button id="stopBtn">■ Stop</button>
+      <button id="showTr" aria-pressed="true">Hide translation</button>
+    </div>
+    <div class="rbar" style="position:static;border:0;padding-top:0">
+      <button id="hlMode" aria-pressed="false">Highlighter: off</button>
+      <span style="display:inline-flex;gap:6px;align-items:center" id="hlColors" role="group" aria-label="Highlight colour">
+        <button class="dot hl-y" data-c="y" aria-label="Yellow"></button><button class="dot hl-g" data-c="g" aria-label="Green"></button><button class="dot hl-p" data-c="p" aria-label="Pink"></button><button class="dot hl-b" data-c="b" aria-label="Blue"></button>
+      </span>
+      <button id="hlShow">My highlights (<span id="hlCount">0</span>)</button>
+      <label class="f chk" style="display:flex"><input type="checkbox" id="fmChk2"> Underline formal and informal words</label>
+    </div>
+    <p class="note" style="margin:0">To highlight: select words with your mouse or finger and choose a colour, or turn the Highlighter on and tap whole sentences.</p>
+    <div id="hlPanel" class="pane" hidden>
+      <h3><span>My highlights in this book</span><span><button id="hlReadAll" style="min-height:36px">▶ Read all highlights</button></span></h3>
+      <ul id="hlList"></ul>
+    </div>
+    <h2 id="bookTitle" style="margin-top:14px"></h2>
+    <p class="status" id="rStatus" aria-live="polite"></p>
+    <div id="pageFm"></div>
+    <div class="pg" id="page"></div>
+    <div class="row"><button id="prev2">‹ Previous page</button><button id="next2" class="primary">Next page ›</button>
+      <label class="f" style="display:flex;align-items:center;gap:6px">Go to page<input type="text" inputmode="numeric" id="goto" style="width:80px"></label></div>
+  </div>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<section id="tab-settings" hidden>
+  <div class="card set">
+    <fieldset>
+      <legend>Voices</legend>
+      <p class="note" style="margin:0">These are the voices installed on this device. Voices named “Natural” or “Online” (in Microsoft Edge) or “Google” (in Chrome) are usually the clearest.</p>
+      <label class="f">French voice<select id="vfr"></select></label>
+      <label class="f">English voice<select id="ven"></select></label>
+      <label class="f">Urdu voice<select id="vur"></select></label>
+      <label class="f">Normal speed: <span id="rateV"></span><input type="range" id="rate" min="0.6" max="1.4" step="0.05"></label>
+      <label class="f">Slow speed: <span id="slowV"></span><input type="range" id="slow" min="0.4" max="1" step="0.05"></label>
+      <div class="row" style="margin:0"><button id="testV">Test the voices</button></div>
+    </fieldset>
+    <fieldset>
+      <legend>Translation engine</legend>
+      <label class="f">Use<select id="engSel">
+        <option value="auto">Automatic: Google Translate when online, on-device when offline</option>
+        <option value="google">Google Translate only</option>
+        <option value="device">On-device only (works offline, private)</option>
+      </select></label>
+      <label class="f">Google Cloud Translation key (optional, for organisations that have one)<input type="text" id="gkey" autocomplete="off" spellcheck="false" placeholder="Leave empty to use free Google Translate"></label>
+      <p class="note" style="margin:0" id="engInfo"></p>
+    </fieldset>
+    <fieldset>
+      <legend>On-device AI (for formal and informal versions, and Roman Urdu)</legend>
+      <p class="note" style="margin:0" id="aiInfo">Checking…</p>
+      <div class="row" style="margin:0"><button id="aiPrep">Prepare on-device AI</button></div>
+    </fieldset>
+    <fieldset>
+      <legend>Your data</legend>
+      <p class="note" style="margin:0">Translations and books are saved in this browser on this device.</p>
+      <div class="row" style="margin:0"><button id="wipe" class="danger">Delete all saved translations and books</button></div>
+    </fieldset>
+  </div>
+</section>
+
+</div></main>
+<div id="selbar" role="toolbar" aria-label="Selection">
+  <button class="dot hl-y" data-c="y" aria-label="Highlight yellow"></button><button class="dot hl-g" data-c="g" aria-label="Highlight green"></button><button class="dot hl-p" data-c="p" aria-label="Highlight pink"></button><button class="dot hl-b" data-c="b" aria-label="Highlight blue"></button>
+  <button id="selRead">▶ Hear</button><button id="selTr">Translate and hear</button><button id="selDel" class="danger">Remove highlight</button>
+</div>
+<div id="pop" role="dialog" aria-label="Word meaning"><button class="x" id="popX" aria-label="Close">×</button><div id="popB"></div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const when=t=>new Date(t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
+const LANGS={fr:{name:'French',code:'fr-FR',ph:'Bonjour, je voudrais prendre rendez-vous pour mon visa…'},en:{name:'English',code:'en-GB',ph:'Hello, I would like to book an appointment for my visa…'},ur:{name:'Urdu',code:'ur-PK',ph:'السلام علیکم، میں ویزا کے لیے اپائنٹمنٹ لینا چاہتا ہوں…'}};
+const LIMIT=300;
+
+/* ---------- Preferences ---------- */
+const pref={from:'fr',to:'en',bFrom:'fr',bTo:'en',vfr:'',ven:'',vur:'',rate:1,slow:0.7,eng:'auto',gkey:'',readMode:'both',showTr:true,style:'std',roman:false,showFm:false,hlColor:'y'};
+try{Object.assign(pref,JSON.parse(localStorage.getItem('ftr-pref')||'{}'))}catch(e){}
+const savePref=()=>{try{localStorage.setItem('ftr-pref',JSON.stringify(pref))}catch(e){}};
+
+/* ---------- Tiny IndexedDB store ---------- */
+const DB=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('ftr',1);r.onupgradeneeded=()=>{r.result.createObjectStore('items',{keyPath:'id'});r.result.createObjectStore('books',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const tx=async(s,m,f)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction(s,m);const q=f(t.objectStore(s));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})};
+  return{all:s=>tx(s,'readonly',o=>o.getAll()),put:(s,v)=>tx(s,'readwrite',o=>o.put(v)),del:(s,k)=>tx(s,'readwrite',o=>o.delete(k)),get:(s,k)=>tx(s,'readonly',o=>o.get(k)),clear:s=>tx(s,'readwrite',o=>o.clear())}})();
+
+/* ---------- Translation engine: on-device (Chrome/Edge built-in), then free online service ---------- */
+const Engine={
+  cache:new Map(),devOK:{},quota:false,
+  hasDevice:()=>'Translator' in self,
+  async device(text,from,to,gesture){
+    const key=from+'>'+to;
+    let tr=this.cache.get(key);
+    if(!tr){
+      if(this.devOK[key]===false)throw new Error('pair');
+      const a=await Translator.availability({sourceLanguage:from,targetLanguage:to});
+      if(a==='unavailable'){this.devOK[key]=false;throw new Error('pair')}
+      if(a!=='available'&&!gesture)throw new Error('needs-download');
+      tr=await Translator.create({sourceLanguage:from,targetLanguage:to,monitor(m){m.addEventListener('downloadprogress',e=>engineNote('Downloading the '+LANGS[from].name+' → '+LANGS[to].name+' language pack: '+Math.round(e.loaded*100)+'%'))}});
+      this.cache.set(key,tr);this.devOK[key]=true;showEngine();
+    }
+    const t=await tr.translate(text);this.used='on-device translator';return t;
+  },
+  /* Google Translate: the free web service used by Google's own translate tools. No key and no daily allowance. */
+  async google(text,from,to){
+    if(!navigator.onLine)throw new Error('offline');
+    const out=[];
+    for(const chunk of chunks(text,4500,t=>encodeURIComponent(t).length)){
+      if(!chunk.trim()){out.push(chunk);continue}
+      const u='https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl='+from+'&tl='+to+'&q='+encodeURIComponent(chunk);
+      let r;
+      for(let tries=0;tries<3;tries++){r=await fetch(u);if(r.status!==429&&r.status<500)break;await new Promise(z=>setTimeout(z,1500*(tries+1)))}
+      if(!r.ok)throw new Error('google');
+      const j=await r.json();
+      out.push((j[0]||[]).map(x=>x&&x[0]||'').join(''));
+    }
+    this.used='Google Translate';
+    return out.join(/\s$/.test(out[0]||'')?'':' ').trim();
+  },
+  /* Official Google Cloud Translation, only if the person entered their own key */
+  async cloud(text,from,to){
+    if(!pref.gkey)throw new Error('nokey');
+    const r=await fetch('https://translation.googleapis.com/language/translate/v2?key='+encodeURIComponent(pref.gkey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:text,source:from,target:to,format:'text'})});
+    if(!r.ok)throw new Error('google');
+    const j=await r.json();this.used='Google Cloud Translation';
+    return j.data.translations[0].translatedText;
+  },
+  async online(text,from,to){
+    if(!navigator.onLine)throw new Error('offline');
+    const out=[];
+    for(const chunk of chunks(text,450)){
+      if(!chunk.trim()){out.push(chunk);continue}
+      const u='https://api.mymemory.translated.net/get?q='+encodeURIComponent(chunk)+'&langpair='+from+'|'+to+(pref.email?'&de='+encodeURIComponent(pref.email):'');
+      const r=await fetch(u);const j=await r.json();
+      const t=j&&j.responseData&&j.responseData.translatedText||'';
+      if(j.responseStatus==429||/MYMEMORY WARNING|USED ALL AVAILABLE/i.test(t)){this.quota=true;showEngine();throw new Error('quota')}
+      if(j.responseStatus!=200&&j.responseStatus!=='200')throw new Error('online');
+      out.push(decodeEntities(t));
+    }
+    this.used='MyMemory';return out.join(' ');
+  },
+  async translate(text,from,to,gesture=false){
+    if(from===to||!text.trim())return text;
+    const order=pref.eng==='device'?['device']:pref.eng==='google'?['cloud','google']:['cloud','google','device','online'];
+    let last;
+    for(const e of order){
+      if(e==='device'&&!this.hasDevice()){last=last||new Error('nodevice');continue}
+      if(e==='cloud'&&!pref.gkey)continue;
+      try{return await this[e](text,from,to,gesture)}catch(err){last=err}
+    }
+    throw last||new Error('none');
+  }
+};
+function decodeEntities(s){const t=document.createElement('textarea');t.innerHTML=s;return t.value}
+const enc=new TextEncoder();
+function chunks(text,max,len=t=>enc.encode(t).length){
+  const parts=text.match(/[^.!?؟۔…\n]+[.!?؟۔…]*\s*|\n+/g)||[text],out=[];let cur='';
+  for(let p of parts){
+    while(len(p)>max){let cut=p.lastIndexOf(' ',Math.floor(max/2));if(cut<20)cut=Math.floor(max/3);if(cur){out.push(cur);cur=''}out.push(p.slice(0,cut));p=p.slice(cut)}
+    if(len(cur+p)>max){if(cur)out.push(cur);cur=p}else cur+=p;
+  }
+  if(cur)out.push(cur);return out;
+}
+function errText(e){
+  const m=e&&e.message;
+  return m==='offline'?'You are offline, and this language pair is not available on this device. Connect to the internet to use Google Translate.':
+    m==='pair'||m==='nodevice'?'This language pair is not available on this device without the internet. Choose “Automatic” in Settings to use Google Translate.':
+    m==='google'||m==='quota'?'Google Translate did not answer just now. Please wait a moment and try again.':
+    m==='needs-download'?'Press Translate once to download this language pack.':
+    'Translation failed. Please check your internet connection and try again.';
+}
+function engineNote(t){$('engine').textContent=t}
+async function showEngine(){
+  let parts=[];
+  if(Engine.hasDevice()){
+    const pairs=[['fr','en'],['en','fr'],['fr','ur'],['ur','fr'],['en','ur'],['ur','en']];
+    const st=await Promise.all(pairs.map(([a,b])=>Translator.availability({sourceLanguage:a,targetLanguage:b}).catch(()=>'unavailable')));
+    const ok=pairs.filter((p,i)=>st[i]!=='unavailable').map(([a,b])=>LANGS[a].name+'→'+LANGS[b].name);
+    parts.push(ok.length?'On-device: '+ok.join(', '):'On-device translation is not available for these languages');
+    pairs.forEach((p,i)=>{if(st[i]==='unavailable')Engine.devOK[p.join('>')]=false});
+  }else parts.push('No on-device translator in this browser');
+  parts.unshift('Online: Google Translate, free with no daily limit');
+  await AI.check();drawAi();
+  engineNote((navigator.onLine?'Translation: Google Translate':'Offline: on-device translation')+(AI.state==='available'?' · on-device AI ready':''));
+  $('engInfo').textContent=parts.join(' · ')+'. Google Translate is used whenever you are online. On-device translation is used offline; it needs Chrome or Edge on a computer and works once a language pack is downloaded.';
+}
+
+/* ---------- Language detection (built-in detector, else simple rules) ---------- */
+let detector=null;
+async function detect(text){
+  if(/[\u0600-\u06FF]/.test(text))return 'ur';
+  try{if(!detector&&'LanguageDetector' in self&&await LanguageDetector.availability()==='available')detector=await LanguageDetector.create();
+    if(detector){const r=await detector.detect(text);const top=r.find(x=>['fr','en','ur'].includes(x.detectedLanguage));if(top&&top.confidence>.5)return top.detectedLanguage}}catch(e){}
+  const w=(' '+text.toLowerCase()+' ');
+  const c=re=>(w.match(re)||[]).length;
+  const fr=c(/\s(le|la|les|des|est|je|vous|nous|une|et|pour|avec|dans|que|qui|pas|très|merci|bonjour)\s/g)+c(/[éèêàçùœ]/g);
+  const en=c(/\s(the|is|are|and|you|of|to|with|for|that|this|not|please|thank|hello|i)\s/g);
+  return fr>en?'fr':en>fr?'en':null;
+}
+
+/* ---------- Voices (built into the device) ---------- */
+let voices=[];
+function rankVoice(v){return (/natural|online|neural/i.test(v.name)?0:/google/i.test(v.name)?1:2)}
+function loadVoices(){
+  voices=('speechSynthesis' in window?speechSynthesis.getVoices():[]).slice().sort((a,b)=>rankVoice(a)-rankVoice(b));
+  for(const l of ['fr','en','ur']){
+    const s=$('v'+l),list=voices.filter(v=>v.lang.toLowerCase().replace('_','-').startsWith(l));
+    s.innerHTML=list.length?list.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join(''):`<option value="">No ${LANGS[l].name} voice installed on this device</option>`;
+    if(pref['v'+l]&&list.some(v=>v.name===pref['v'+l]))s.value=pref['v'+l];
+  }
+}
+function voiceFor(l){const name=pref['v'+l];return voices.find(v=>v.name===name)||voices.find(v=>v.lang.toLowerCase().replace('_','-').startsWith(l))||null}
+if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
+for(const l of ['fr','en','ur'])$('v'+l).onchange=e=>{pref['v'+l]=e.target.value;savePref()};
+$('rate').value=pref.rate;$('slow').value=pref.slow;
+const drawRates=()=>{$('rateV').textContent=Number(pref.rate).toFixed(2)+'×';$('slowV').textContent=Number(pref.slow).toFixed(2)+'×'};drawRates();
+$('rate').oninput=e=>{pref.rate=+e.target.value;drawRates();savePref()};
+$('slow').oninput=e=>{pref.slow=+e.target.value;drawRates();savePref()};
+$('testV').onclick=()=>speakQueue([{text:'Bonjour, comment allez-vous ?',lang:'fr'},{text:'Hello, how are you?',lang:'en'},{text:'السلام علیکم، آپ کیسے ہیں؟',lang:'ur'}],pref.rate,'test');
+
+/* Speech queue: one sentence at a time (clearer, and avoids Chrome stopping long speech) */
+let speakTok=0,speakKey=null;
+function markPlay(k,r){document.querySelectorAll('button[data-r]').forEach(b=>b.classList.toggle('on',b.dataset.k===k&&b.dataset.r===r))}
+function hi(el){document.querySelectorAll('.s.now').forEach(s=>s.classList.remove('now'));if(el){el.classList.add('now');el.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}}
+function stopSpeak(){speakTok++;speakKey=null;markPlay(null);hi(null);$('readBtn').classList.remove('on');$('slowBtn').classList.remove('on');try{speechSynthesis.cancel()}catch(e){}}
+function speakQueue(q,rate,key,onDone){
+  stopSpeak();
+  if(!('speechSynthesis' in window)){setStatus('Audio is not available in this browser.');return}
+  const tok=speakTok;speakKey=key;let i=0;const warned={};
+  const next=()=>{
+    if(tok!==speakTok)return;
+    if(i>=q.length){hi(null);markPlay(null);speakKey=null;onDone&&onDone();return}
+    const it=q[i++];hi(it.el||null);
+    const v=voiceFor(it.lang);
+    if(!v&&!warned[it.lang]){warned[it.lang]=1;setStatus('No '+LANGS[it.lang].name+' voice is installed on this device. See “Voice & settings”.')}
+    const u=new SpeechSynthesisUtterance(it.text);u.lang=LANGS[it.lang].code;if(v)u.voice=v;u.rate=rate;
+    u.onend=()=>setTimeout(next,120);u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')setTimeout(next,120)};
+    speechSynthesis.speak(u);
+  };
+  next();
+}
+function setStatus(t){const s=document.querySelector('section:not([hidden]) .status');if(s)s.textContent=t}
+
+/* ---------- Text rendering ---------- */
+const SPLIT=/[^.!?؟۔…\n]+[.!?؟۔…]*["»”’)]*\s*|\n+/g;
+function renderText(text){
+  let w=0,si=0;
+  return (text.match(SPLIT)||[]).map(p=>/^\n+$/.test(p)?p:`<span class="s" data-s="${si++}">${p.replace(/([\p{L}\p{M}\p{N}'’\-]+)|([^\p{L}\p{M}\p{N}'’\-]+)/gu,(m,x,o)=>x?`<span class="w" data-w="${w++}" tabindex="0" role="button">${esc(x)}</span>`:esc(o))}</span>`).join('');
+}
+
+/* ---------- Formality recognition (explainable word rules) ---------- */
+const FMW={
+  fr:{f:'vous votre vos monsieur madame mademoiselle messieurs mesdames veuillez cordialement respectueusement salutations distinguées pourriez auriez voudriez souhaiterais souhaiterions permettez prie sollicite agréer obligé',
+      i:"tu toi ton ta tes te salut coucou ouais mec meuf bah ben truc trucs boulot bouquin pote potes copain copine fric bagnole kiffe kiffer chelou nan ouf mdr bisous ciao relou sympa ouf flic",
+      weak:"ça"},
+  en:{f:'kindly dear sincerely regards respectfully furthermore therefore hereby moreover sir madam mr mrs ms request inquire enquire assist appreciate grateful whom shall',
+      i:"hey hi yeah yep nope gonna wanna gotta guys dude cool okay ok kinda sorta stuff lol thanks yo buddy mate bro awesome",
+      weak:"would could please"},
+  ur:{f:'آپ آپکا آپکی آپکو جناب محترم محترمہ براہ کرم برائے مہربانی تشریف فرمائیں فرمائیے فرمایئے گزارش عرض حضور نوازش عنایت aap aapka aapki aapko aapse janab mohtaram mohtarma meherbani mehrbani tashreef farmayen farmaiye guzarish arz huzoor inayat nawazish',
+      i:'تم تو تمہارا تمہاری تمہیں تمھیں تیرا تیری تجھے تجھ یار اوئے ابے tum tu tumhara tumhari tumhe tumhein tumhen tera teri tujhe tujh yaar yar oye abay abe',
+      weak:'جی ji'}
+};
+const FMS={};for(const l in FMW){FMS[l]={};for(const k of ['f','i','weak'])FMS[l][k]=new Set(FMW[l][k].split(/\s+/))}
+function formality(el,lang){
+  const S=FMS[lang]||FMS.en,f=[],i=[];let fs=0,is=0;
+  el.querySelectorAll('.w').forEach(w=>{
+    const t=w.textContent.toLowerCase().replace(/’/g,"'");w.classList.remove('fm-f','fm-i');
+    if(S.f.has(t)){fs+=1;f.push(t);w.classList.add('fm-f')}
+    else if(S.weak.has(t)){fs+=.4;w.classList.add('fm-f');f.push(t)}
+    else if(S.i.has(t)||(lang==='fr'&&/^t'[a-zéèêàâîôûh]/.test(t))||(lang==='en'&&/(n't|'re|'m|'ll|'ve|'d)$/.test(t))){is+=lang==='en'&&t.includes("'")?.5:1;i.push(t);w.classList.add('fm-i')}
+  });
+  const uniq=a=>[...new Set(a)].slice(0,8).join(', ');
+  let label,c;
+  if(fs+is<.5){label='Neutral: no clear formal or informal words';c='n'}
+  else if(fs>=is*1.5){label='Formal';c='f'}else if(is>=fs*1.5){label='Informal';c='i'}else{label='Mixed formal and informal';c='m'}
+  let why=[f.length?'formal words: '+uniq(f):'',i.length?'informal words: '+uniq(i):''].filter(Boolean).join(' · ');
+  if(lang==='fr'&&f.includes('vous')&&c==='f')why+=' (note: “vous” is also used for several people)';
+  return `<span class="badge ${c}">${esc(label)}</span>${why?`<div class="fmwhy" dir="ltr">${esc(why)}</div>`:''}`;
+}
+function applyFm(){document.body.classList.toggle('showfm',!!pref.showFm);$('fmChk').checked=$('fmChk2').checked=!!pref.showFm}
+
+/* ---------- On-device AI (Chrome's built-in model): formal and informal versions, Roman Urdu ---------- */
+const AI={
+  s:null,state:'unavailable',
+  async check(){
+    if(!('LanguageModel' in self))return this.state='unavailable';
+    try{this.state=await LanguageModel.availability()}catch(e){this.state='unavailable'}
+    return this.state;
+  },
+  async session(gesture){
+    if(this.s)return this.s;
+    await this.check();
+    if(this.state==='unavailable')throw new Error('noai');
+    if(this.state!=='available'&&!gesture)throw new Error('needs-download');
+    this.s=await LanguageModel.create({monitor(m){m.addEventListener('downloadprogress',e=>{const t='Downloading on-device AI: '+Math.round(e.loaded*100)+'%';engineNote(t);$('aiInfo').textContent=t})}});
+    this.state='available';drawAi();return this.s;
+  },
+  async ask(prompt,gesture){
+    const s=await this.session(gesture);
+    const c=s.clone?await s.clone():s;
+    try{return String(await c.prompt(prompt)).trim().replace(/^["“]|["”]$/g,'')}finally{if(c!==s&&c.destroy)c.destroy()}
+  }
+};
+const REG={formal:'formal and polite register, suitable for an embassy, a visa interview, officials or a workplace (in French use “vous”; in Urdu use “آپ” and respectful verb forms; in English avoid contractions and slang)',
+  informal:'informal, natural everyday register, as friends and family speak (in French use “tu”; in Urdu use “تم” and casual forms; in English use contractions)'};
+async function aiVersion(src,from,draft,to,reg,gesture){
+  return AI.ask(`You are a professional translator. Source text (${LANGS[from].name}):\n${src}\n\nDraft translation (${LANGS[to].name}):\n${draft}\n\nWrite the ${LANGS[to].name} translation again in a ${REG[reg]}. Keep the full meaning. Reply with only the ${LANGS[to].name} text, nothing else.`,gesture);
+}
+async function aiRoman(text,gesture){
+  return AI.ask(`Write the following Urdu text in Roman Urdu (Urdu in Latin letters), exactly the way Pakistanis commonly type it in messages. Do not translate it. Reply with only the Roman Urdu text.\n\n${text}`,gesture);
+}
+function drawAi(){
+  const ok=AI.state==='available',dl=AI.state==='downloadable'||AI.state==='downloading';
+  $('aiInfo').textContent=ok?'On-device AI is ready. Formal and informal versions and Roman Urdu are created privately on this computer.':
+    dl?'On-device AI is supported on this computer but must be downloaded once (about 2 GB or more). Press “Prepare on-device AI”.':
+    'This browser has no on-device AI. Formal and informal words are still recognised and underlined, but separate formal and informal versions and Roman Urdu need Google Chrome on a computer with its built-in AI (Gemini Nano).';
+  $('aiPrep').hidden=ok||!dl;
+  $('aiNote').textContent=ok?'Formal and informal versions are made by the on-device AI.':(pref.style!=='std'||pref.roman)?(dl?'The on-device AI must be prepared once in “Voice & settings”. Until then you get the standard translation, with formal and informal words recognised.':'Separate formal and informal versions need Chrome’s on-device AI, which is not available here. You will get the standard translation, with formal and informal words recognised.'):'';
+}
+const langAttr=l=>l==='ur'?'lang="ur" dir="rtl"':`lang="${l}" dir="ltr"`;
+const sentencesOf=(el,lang)=>[...el.querySelectorAll('.s')].map(s=>({text:s.textContent.trim(),lang,el:s})).filter(x=>x.text);
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  stopSpeak();
+  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  for(const t of ['talk','books','settings'])$('tab-'+t).hidden=t!==b.dataset.tab;
+});
+
+/* ============ TRANSLATE TAB ============ */
+const langOpts=Object.entries(LANGS).map(([k,l])=>`<option value="${k}">${l.name}</option>`).join('');
+for(const s of ['fromS','toS','bFrom','bTo'])$(s).innerHTML=langOpts;
+function drawDir(){
+  if(pref.from===pref.to)pref.to=pref.from==='en'?'fr':'en';
+  if(pref.bFrom===pref.bTo)pref.bTo=pref.bFrom==='en'?'fr':'en';
+  $('fromS').value=pref.from;$('toS').value=pref.to;$('bFrom').value=pref.bFrom;$('bTo').value=pref.bTo;
+  $('src').placeholder=LANGS[pref.from].ph;savePref();
+}
+$('fromS').onchange=e=>{const v=e.target.value;if(v===pref.to)pref.to=pref.from;pref.from=v;drawDir()};
+$('toS').onchange=e=>{const v=e.target.value;if(v===pref.from)pref.from=pref.to;pref.to=v;drawDir()};
+$('bFrom').onchange=e=>{const v=e.target.value;if(v===pref.bTo)pref.bTo=pref.bFrom;pref.bFrom=v;drawDir()};
+$('bTo').onchange=e=>{const v=e.target.value;if(v===pref.bFrom)pref.bFrom=pref.bTo;pref.bTo=v;drawDir()};
+$('swap').onclick=()=>{if(listening)return;[pref.from,pref.to]=[pref.to,pref.from];drawDir()};
+drawDir();
+function drawStyle(){document.querySelectorAll('#styleSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===pref.style));$('romanChk').checked=!!pref.roman;drawAi();savePref()}
+$('styleSeg').onclick=e=>{const b=e.target.closest('button');if(b){pref.style=b.dataset.v;drawStyle()}};
+$('romanChk').onchange=e=>{pref.roman=e.target.checked;drawStyle()};
+$('fmChk').onchange=$('fmChk2').onchange=e=>{pref.showFm=e.target.checked;savePref();applyFm()};
+$('aiPrep').onclick=async()=>{$('aiPrep').disabled=true;try{await AI.session(true)}catch(e){$('aiInfo').textContent='The on-device AI could not be prepared on this computer.'}$('aiPrep').disabled=false;drawAi();showEngine()};
+drawStyle();applyFm();
+
+let items=[],cur=null;
+async function loadItems(){try{items=(await DB.all('items')).sort((a,b)=>b.t-a.t)}catch(e){items=[]}drawHist()}
+function drawHist(){
+  const q=$('search').value.trim().toLowerCase();
+  const list=items.filter(i=>!q||(i.src+' '+i.dst+' '+Object.values(i.v||{}).join(' ')+' '+Object.values(i.roman||{}).join(' ')).toLowerCase().includes(q));
+  $('hist').innerHTML=list.length?list.map(i=>`<li data-id="${esc(i.id)}" class="${cur&&cur.id===i.id?'cur':''}" tabindex="0"><b>${LANGS[i.from].name} → ${LANGS[i.to].name} · ${esc(when(i.t))}</b><span dir="auto">${esc(i.src)}</span></li>`).join(''):`<li class="empty">${q?'No match.':'Your translations will appear here.'}</li>`;
+}
+$('search').oninput=drawHist;
+const openLi=e=>{const li=e.target.closest('li[data-id]');if(li)show(items.find(i=>i.id===li.dataset.id))};
+$('hist').onclick=openLi;$('hist').onkeydown=e=>{if(e.key==='Enter')openLi(e)};
+const playBtns=k=>`<div class="play"><button data-r="1" data-k="${k}">▶ Normal</button><button data-r="slow" data-k="${k}">Slow</button><button data-r="stop" data-k="${k}">■ Stop</button></div>`;
+const VLABEL={dst:'Translation',formal:'Formal version',informal:'Informal version'};
+function show(it){
+  stopSpeak();cur=it;$('result').hidden=false;$('tip').hidden=false;
+  const vers=[['dst',it.dst],...Object.entries(it.v||{})].filter(([,t])=>t);
+  $('result').innerHTML=`<div class="pane"><h3><span>Original · ${LANGS[it.from].name}</span><span>${esc(when(it.t))}</span></h3><div id="b-src"></div><div class="txt" id="t-src" ${langAttr(it.from)}>${renderText(it.src)}</div>${playBtns('src')}<p class="note"><a href="https://translate.google.com/?sl=${it.from}&tl=${it.to}&op=translate&text=${encodeURIComponent(it.src.slice(0,4000))}" target="_blank" rel="noopener" style="color:var(--tr)">Open in Google Translate</a></p></div>`+
+  vers.map(([k,t],n)=>{const ro=it.roman&&it.roman[k];return `<div class="pane"><h3><span>${VLABEL[k]} · ${LANGS[it.to].name}</span></h3><div id="b-${k}"></div><div class="txt" id="t-${k}" ${langAttr(it.to)}>${renderText(t)}</div>${ro?`<div class="txt roman" id="t-${k}-ro" lang="ur-Latn" dir="ltr"><b style="font-size:13px">Roman Urdu</b>\n${renderText(ro)}</div>`:''}${playBtns(k)}${n===vers.length-1?'<div class="play"><button data-del="1" class="danger">Delete this translation</button></div>':''}</div>`}).join('');
+  $('b-src').innerHTML=formality($('t-src'),it.from);
+  vers.forEach(([k])=>{$('b-'+k).innerHTML=formality($('t-'+k),it.to)});
+  drawHist();
+}
+$('result').addEventListener('click',async e=>{
+  const w=e.target.closest('.w');if(w){e.stopPropagation();return wordInfo(w)}
+  const b=e.target.closest('button');if(!b||!cur)return;
+  if(b.dataset.del){
+    if(b.dataset.sure){const id=cur.id;items=items.filter(i=>i.id!==id);cur=null;stopSpeak();$('result').hidden=true;$('tip').hidden=true;drawHist();DB.del('items',id).catch(()=>{})}
+    else{b.dataset.sure=1;b.textContent='Tap again to delete';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Delete this translation'}},4000)}
+    return;
+  }
+  const k=b.dataset.k,r=b.dataset.r;if(!k)return;
+  if(r==='stop')return stopSpeak();
+  const el=$('t-'+k),lang=k==='src'?cur.from:cur.to;
+  speakQueue(sentencesOf(el,lang),r==='slow'?pref.slow:pref.rate,k);markPlay(k,r);
+});
+
+async function translate(){
+  const text=$('src').value.trim();
+  if(!text){$('status').textContent='Please speak or type something first.';return}
+  if(listening)stopMic();
+  stopSpeak();
+  let from=pref.from,to=pref.to;
+  const d=await detect(text);
+  if(d&&d!==from){if(d===to)to=from;from=d}
+  $('go').disabled=true;$('status').textContent='Translating…';
+  try{
+    let dst;
+    try{dst=await Engine.translate(text,from,to,true)}
+    catch(e){ /* last resort: the on-device AI translates */
+      if(AI.state==='unavailable')throw e;
+      $('status').textContent='Translating with the on-device AI…';
+      dst=await AI.ask(`Translate this ${LANGS[from].name} text into ${LANGS[to].name}. Reply with only the translation.\n\n${text}`,true);
+    }
+    const it={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),from,to,src:text,dst,v:{},roman:{}};
+    const regs=pref.style==='both'?['formal','informal']:pref.style==='std'?[]:[pref.style];
+    let aiErr=null;
+    if((regs.length||(pref.roman&&to==='ur'))&&AI.state!=='unavailable'){
+      try{
+        for(const r of regs){$('status').textContent='Writing the '+r+' version…';it.v[r]=await aiVersion(text,from,dst,to,r,true)}
+        if(pref.roman&&to==='ur'){$('status').textContent='Writing Roman Urdu…';for(const k of ['dst',...regs])it.roman[k]=await aiRoman(k==='dst'?dst:it.v[k],true)}
+      }catch(e){aiErr=e}
+    }
+    items.unshift(it);show(it);DB.put('items',it).catch(()=>{});
+    $('status').textContent=aiErr?'Translated and saved. The formal or informal version could not be made by the on-device AI.':(regs.length||pref.roman)&&AI.state==='unavailable'?'Translated and saved. Formal and informal words are recognised below.':'Translated and saved.';
+    $('src').value='';elapsed=0;drawTimer();
+  }catch(e){$('status').textContent=errText(e)}
+  finally{$('go').disabled=false;showEngine()}
+}
+$('go').onclick=translate;
+$('clear').onclick=()=>{$('src').value='';$('partial').textContent='';elapsed=0;drawTimer();$('status').textContent=''};
+
+/* ---------- Microphone: the browser's own speech recognition ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false,wanted=false,elapsed=0,tick=null;
+function drawTimer(){$('timer').textContent=fmt(Math.min(elapsed,LIMIT))+' / 5:00';$('tbar').style.width=Math.min(100,elapsed/LIMIT*100)+'%'}
+function drawMic(){$('mic').classList.toggle('on',listening);$('mic').setAttribute('aria-label',listening?'Stop speaking':'Start speaking in '+LANGS[pref.from].name);$('swap').disabled=listening;$('fromS').disabled=listening}
+function stopMic(){wanted=false;clearInterval(tick);tick=null;try{rec&&rec.stop()}catch(e){}listening=false;drawMic();$('partial').textContent=''}
+function startMic(){
+  if(!SR)return;
+  if(elapsed>=LIMIT){elapsed=0;drawTimer()}
+  stopSpeak();wanted=true;
+  rec=new SR();rec.lang=LANGS[pref.from].code;rec.continuous=true;rec.interimResults=true;
+  rec.onstart=()=>{listening=true;drawMic();$('micnote').textContent='Listening in '+LANGS[pref.from].name+'… Tap the button again when you finish.';if(!tick)tick=setInterval(()=>{elapsed++;drawTimer();if(elapsed>=LIMIT){stopMic();$('micnote').textContent='Five minutes reached. Press “Translate and save”.'}},1000)};
+  rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal){const a=$('src');const t=r[0].transcript.trim();a.value=a.value.trim()?a.value.replace(/\s*$/,' ')+t:t;a.scrollTop=a.scrollHeight}else interim+=r[0].transcript}$('partial').textContent=interim};
+  rec.onerror=e=>{
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){wanted=false;$('micnote').textContent='Microphone access was blocked. Click the padlock beside the address bar, allow the microphone, and try again.'}
+    else if(e.error==='network'){wanted=false;$('micnote').textContent='Voice input needs an internet connection in this browser. You can still type.'}
+    else if(e.error==='language-not-supported'){wanted=false;$('micnote').textContent='This browser cannot recognise '+LANGS[pref.from].name+' speech. Please type instead.'}
+    else if(e.error==='audio-capture'){wanted=false;$('micnote').textContent='No microphone was found.'}
+  };
+  /* The browser stops after a pause; restart so one message can run for up to 5 minutes */
+  rec.onend=()=>{if(wanted&&elapsed<LIMIT){try{rec.start();return}catch(e){}}listening=false;clearInterval(tick);tick=null;drawMic();$('partial').textContent='';if(!wanted&&$('src').value.trim()&&!/blocked|needs|cannot|No microphone/.test($('micnote').textContent))$('micnote').textContent='Stopped. Press “Translate and save”.'};
+  try{rec.start()}catch(e){$('micnote').textContent='Voice input could not start. Please try again.'}
+}
+$('mic').onclick=()=>{listening?stopMic():startMic()};
+if(!SR){$('mic').disabled=true;$('micnote').textContent='Voice input is not supported in this browser. Please use Google Chrome or Microsoft Edge. You can still type.'}
+else $('micnote').textContent=location.protocol==='file:'?'Tap the red button and speak. If the browser asks, allow the microphone.':'Tap the red button and speak. Up to 5 minutes at a time.';
+
+/* ---------- Word meanings ---------- */
+const pop=$('pop');
+function closePop(){pop.style.display='none';document.querySelectorAll('.w.sel').forEach(w=>w.classList.remove('sel'))}
+$('popX').onclick=closePop;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop()});
+document.addEventListener('click',e=>{if(pop.style.display==='block'&&!pop.contains(e.target)&&!e.target.closest('.w'))closePop()});
+function place(w){const r=w.getBoundingClientRect();pop.style.left=Math.max(12,Math.min(r.left,innerWidth-pop.offsetWidth-12))+'px';pop.style.top=(r.bottom+8+pop.offsetHeight>innerHeight?Math.max(12,r.top-pop.offsetHeight-8):r.bottom+8)+'px'}
+const wordCache={};
+async function wordInfo(w){
+  const box=w.closest('[lang]'),lang=box.lang.slice(0,2),word=w.textContent.replace(/^['’\-]+|['’\-]+$/g,'');
+  const sent=w.closest('.s')?.textContent.trim()||'';
+  closePop();w.classList.add('sel');pop.style.display='block';
+  const others=['fr','en','ur'].filter(l=>l!==lang);
+  const enc2=encodeURIComponent(word.toLowerCase());
+  const links=lang==='fr'?`<a href="https://www.wordreference.com/fren/${enc2}" target="_blank" rel="noopener">WordReference</a> · <a href="https://fr.wiktionary.org/wiki/${enc2}" target="_blank" rel="noopener">Wiktionnaire</a> · <a href="https://www.larousse.fr/dictionnaires/francais-anglais/${enc2}" target="_blank" rel="noopener">Larousse</a>`:
+    lang==='en'?`<a href="https://www.wordreference.com/enfr/${enc2}" target="_blank" rel="noopener">WordReference</a> · <a href="https://www.urduwire.com/dictionary/search.php?q=${enc2}" target="_blank" rel="noopener">English–Urdu</a>`:
+    `<a href="https://www.rekhta.org/urdudictionary?keyword=${enc2}" target="_blank" rel="noopener">Rekhta dictionary</a>`;
+  const head=`<h4 ${langAttr(lang)}>${esc(word)}</h4>`;
+  $('popB').innerHTML=head+'<p class="note">Looking up…</p>';place(w);
+  const rows=await Promise.all(others.map(async l=>{const k=lang+'>'+l+':'+word.toLowerCase();try{return [l,wordCache[k]??(wordCache[k]=await Engine.translate(word,lang,l,true))]}catch(e){return [l,null]}}));
+  if(!w.classList.contains('sel'))return;
+  $('popB').innerHTML=head+rows.map(([l,t])=>`<p>${LANGS[l].name}: <b ${langAttr(l)}>${t?esc(t):'—'}</b></p>`).join('')+
+    `<div class="play"><button id="wN">▶ Hear it</button><button id="wS">Slowly</button>${sent?'<button id="wSent">Hear the sentence</button>':''}</div><p class="note">Full dictionary: ${links} · <a href="https://translate.google.com/?sl=${lang}&tl=${others[0]}&op=translate&text=${enc2}" target="_blank" rel="noopener">Google Translate</a></p>`;
+  place(w);
+  $('wN').onclick=()=>speakQueue([{text:word,lang}],pref.rate,'word');
+  $('wS').onclick=()=>speakQueue([{text:word,lang}],pref.slow,'word');
+  if(sent)$('wSent').onclick=()=>speakQueue([{text:sent,lang}],pref.slow,'word');
+}
+document.addEventListener('keydown',e=>{const w=e.target.closest&&e.target.closest('.w');if(w&&(e.key==='Enter'||e.key===' ')){e.preventDefault();wordInfo(w)}});
+
+/* ============ BOOKS TAB ============ */
+const libs={};
+function loadScript(src){return libs[src]||(libs[src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete libs[src];rej(new Error('lib'))};document.head.appendChild(s)}))}
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PDFW='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',JSZIP='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',MAMMOTH='https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js';
+const bStatus=t=>$('bStatus').textContent=t;
+function bProg(f){$('bProg').hidden=f==null;$('bProg').firstElementChild.style.width=(f||0)*100+'%'}
+
+async function readPdf(buf){
+  await loadScript(PDFJS);pdfjsLib.GlobalWorkerOptions.workerSrc=PDFW;
+  const doc=await pdfjsLib.getDocument({data:buf}).promise;const paras=[];
+  for(let p=1;p<=doc.numPages;p++){
+    bStatus('Reading page '+p+' of '+doc.numPages+'…');bProg(p/doc.numPages);
+    const tc=await(await doc.getPage(p)).getTextContent();
+    const lines=[];let line='';
+    for(const it of tc.items){line+=it.str;if(it.hasEOL){lines.push(line);line=''}}
+    if(line)lines.push(line);
+    const max=Math.max(1,...lines.map(l=>l.trim().length));
+    let para='';
+    for(const raw of lines){
+      const l=raw.trim();
+      if(!l){if(para){paras.push(para);para=''}continue}
+      if(/^\d{1,4}$/.test(l))continue;
+      para=para?(para.endsWith('-')?para.slice(0,-1)+l:para+' '+l):l;
+      if(/[.!?:»”"]$/.test(l)&&l.length<max*0.8){paras.push(para);para=''}
+    }
+    if(para)paras.push(para);
+  }
+  return paras;
+}
+async function readEpub(buf){
+  await loadScript(JSZIP);
+  const zip=await JSZip.loadAsync(buf);
+  const xml=async p=>new DOMParser().parseFromString(await zip.file(p).async('string'),'application/xml');
+  const opfPath=(await xml('META-INF/container.xml')).querySelector('rootfile').getAttribute('full-path');
+  const base=opfPath.includes('/')?opfPath.slice(0,opfPath.lastIndexOf('/')+1):'';
+  const opf=await xml(opfPath);
+  const man={};opf.querySelectorAll('manifest > item').forEach(i=>man[i.getAttribute('id')]=i.getAttribute('href'));
+  const spine=[...opf.querySelectorAll('spine > itemref')].map(i=>man[i.getAttribute('idref')]).filter(Boolean);
+  const paras=[];let n=0;
+  for(const href of spine){
+    n++;bStatus('Reading chapter '+n+' of '+spine.length+'…');bProg(n/spine.length);
+    const f=zip.file(decodeURIComponent(base+href.split('#')[0]));if(!f)continue;
+    const html=new DOMParser().parseFromString(await f.async('string'),'text/html');
+    html.querySelectorAll('script,style').forEach(x=>x.remove());
+    const blocks=html.body?html.body.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,blockquote,div:not(:has(p,div,h1,h2,h3,li))'):[];
+    blocks.forEach(b=>{const t=b.textContent.replace(/\s+/g,' ').trim();if(t)paras.push(t)});
+  }
+  return paras;
+}
+async function readDocx(buf){await loadScript(MAMMOTH);const r=await mammoth.extractRawText({arrayBuffer:buf});return r.value.split(/\n\s*\n/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean)}
+function readTxt(text){const blocks=text.split(/\n\s*\n/);return (blocks.length>2?blocks:text.split(/\n/)).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean)}
+function paginate(paras,size=1300){
+  const pages=[];let pg=[],len=0;
+  const push=p=>{if(len+p.length>size&&pg.length){pages.push(pg);pg=[];len=0}pg.push(p);len+=p.length};
+  for(const p of paras){if(p.length>size){let cur='';for(const s of p.match(/[^.!?…]+[.!?…]*\s*/g)||[p]){if(cur.length+s.length>size&&cur){push(cur.trim());cur=''}cur+=s}if(cur.trim())push(cur.trim())}else push(p)}
+  if(pg.length)pages.push(pg);return pages;
+}
+async function importFile(file){
+  if(!file)return;
+  const name=file.name.replace(/\.[^.]+$/,''),ext=(file.name.split('.').pop()||'').toLowerCase();
+  bStatus('Opening “'+file.name+'”…');bProg(0);
+  try{
+    let paras;
+    if(ext==='pdf')paras=await readPdf(await file.arrayBuffer());
+    else if(ext==='epub')paras=await readEpub(await file.arrayBuffer());
+    else if(ext==='docx')paras=await readDocx(await file.arrayBuffer());
+    else paras=readTxt(await file.text());
+    const chars=paras.join('').length;
+    if(chars<40){bProg(null);bStatus(ext==='pdf'?'No text was found in this PDF. It is probably a scanned book made of pictures, which cannot be read without text recognition. Try a PDF with selectable text, or an EPUB.':'No text was found in this file.');return}
+    $('file').value='';
+    await makeBook(name,paras);
+  }catch(e){bProg(null);bStatus(e.message==='lib'?'The file reader could not be loaded. Please check your internet connection (needed once for PDF, EPUB and Word files).':'This file could not be opened. It may be damaged or protected.')}
+}
+async function makeBook(name,paras,hint){
+  const d=await detect(paras.slice(0,20).join(' '));
+  let from=d||hint||pref.bFrom,to=pref.bTo;if(from===to)to=from==='en'?'fr':'en';
+  const book={id:'b'+Date.now().toString(36),name,added:Date.now(),from,to,pages:paginate(paras),pos:0,tr:{},hl:[]};
+  await DB.put('books',book);
+  bProg(null);bStatus('');
+  await loadBooks();openBook(book);
+}
+$('file').onchange=e=>importFile(e.target.files[0]);
+
+/* ---------- Free online libraries: Wikisource and Project Gutenberg ---------- */
+let libRes=[];
+const stripTags=h=>decodeEntities(String(h).replace(/<[^>]+>/g,''));
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error('net');return r.json()}
+async function libSearch(){
+  const q=$('libQ').value.trim(),src=$('libSrc').value;if(!q)return;
+  $('libRes').innerHTML='<li class="empty">Searching…</li>';
+  try{
+    if(src.startsWith('ws')){
+      const lang=src.slice(3);
+      const j=await getJSON(`https://${lang}.wikisource.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srnamespace=0&srlimit=25&format=json&origin=*`);
+      libRes=j.query.search.map(x=>({title:x.title,sub:stripTags(x.snippet).slice(0,150),src,lang}));
+    }else{
+      const j=await getJSON('https://gutendex.com/books/?search='+encodeURIComponent(q)+'&languages=fr,en');
+      libRes=(j.results||[]).slice(0,25).map(b=>({title:b.title,sub:(b.authors||[]).map(a=>a.name).join('; ')+' · '+(b.languages||[]).map(l=>LANGS[l]?.name||l).join(', ')+' · downloaded '+(b.download_count||0)+' times',src,id:b.id,lang:(b.languages||[])[0],formats:b.formats||{}}));
+    }
+    drawLib();
+  }catch(e){$('libRes').innerHTML='<li class="empty">The library could not be reached. Please check your internet connection.</li>'}
+}
+function drawLib(){
+  $('libRes').innerHTML=libRes.length?libRes.map((r,i)=>`<li data-lib="${i}" tabindex="0"><b dir="auto">${esc(r.sub)}</b><span dir="auto">${esc(r.title)}</span></li>`).join(''):'<li class="empty">No books found. Try another title or the author’s name.</li>';
+}
+async function wsDoc(lang,title){
+  const j=await getJSON(`https://${lang}.wikisource.org/w/api.php?action=parse&page=${encodeURIComponent(title)}&prop=text&redirects=1&format=json&formatversion=2&origin=*`);
+  if(j.error)throw new Error('net');
+  return new DOMParser().parseFromString(j.parse.text,'text/html');
+}
+function wsParas(doc){
+  doc.querySelectorAll('style,script,sup.reference,.mw-editsection,.ws-noexport,.noprint,.navbox,#headertemplate,.headertemplate,.ws-header,.reference,.references,table').forEach(x=>x.remove());
+  const out=[];doc.querySelectorAll('p,h2,h3,h4,.poem,li').forEach(b=>{if(b.closest('.poem')&&!b.classList.contains('poem'))return;const t=b.textContent.replace(/[ \t]+/g,' ').replace(/\n{2,}/g,'\n').trim();if(t)out.push(t)});
+  return out;
+}
+async function openLib(r){
+  bProg(0);
+  try{
+    if(r.src.startsWith('ws')){
+      bStatus('Opening “'+r.title+'” from Wikisource…');
+      const doc=await wsDoc(r.lang,r.title);
+      const prefix=r.title+'/';
+      const chap=[...new Set([...doc.querySelectorAll('a[href^="/wiki/"]')].map(a=>decodeURIComponent(a.getAttribute('href').slice(6).split('#')[0]).replace(/_/g,' ')).filter(t=>t.startsWith(prefix)))].slice(0,200);
+      let paras=wsParas(doc);
+      if(chap.length>=2){
+        paras=[];
+        for(let i=0;i<chap.length;i++){
+          bStatus('Downloading chapter '+(i+1)+' of '+chap.length+'…');bProg((i+1)/chap.length);
+          try{const d=await wsDoc(r.lang,chap[i]);paras.push(chap[i].slice(prefix.length),...wsParas(d))}catch(e){}
+        }
+      }
+      if(paras.join('').length<200)throw new Error('empty');
+      return makeBook(r.title,paras,r.lang);
+    }
+    bStatus('Downloading “'+r.title+'” from Project Gutenberg…');
+    const f=r.formats,txt=f['text/plain; charset=utf-8']||f['text/plain; charset=us-ascii']||f['text/plain'],ep=f['application/epub+zip'];
+    let paras=null;
+    if(txt){try{const t=await (await fetch(txt)).text();const m=t.split(/\*\*\* ?START OF.*?\*\*\*/i);paras=readTxt((m[1]||t).split(/\*\*\* ?END OF/i)[0])}catch(e){}}
+    if(!paras&&ep){try{paras=await readEpub(await (await fetch(ep)).arrayBuffer())}catch(e){}}
+    if(!paras||paras.join('').length<200){
+      bProg(null);
+      $('bStatus').innerHTML=`Project Gutenberg does not allow this book to be opened directly. <a href="https://www.gutenberg.org/ebooks/${encodeURIComponent(r.id)}" target="_blank" rel="noopener">Download it here (choose “EPUB3” or “Plain Text”)</a>, then open the file above.`;
+      return;
+    }
+    return makeBook(r.title,paras,r.lang);
+  }catch(e){bProg(null);bStatus('This book could not be opened. Please try another one.')}
+}
+$('libGo').onclick=libSearch;
+$('libQ').onkeydown=e=>{if(e.key==='Enter')libSearch()};
+$('libRes').onclick=e=>{const li=e.target.closest('li[data-lib]');if(li)openLib(libRes[+li.dataset.lib])};
+$('libRes').onkeydown=e=>{if(e.key==='Enter'){const li=e.target.closest('li[data-lib]');if(li)openLib(libRes[+li.dataset.lib])}};
+const drop=$('drop');
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');importFile(e.dataTransfer.files[0])});
+
+let books=[],book=null;
+async function loadBooks(){try{books=(await DB.all('books')).sort((a,b)=>(b.last||b.added)-(a.last||a.added))}catch(e){books=[]}
+  $('books').innerHTML=books.length?books.map(b=>`<li data-id="${esc(b.id)}" tabindex="0"><b>${LANGS[b.from].name} → ${LANGS[b.to].name} · page ${b.pos+1} of ${b.pages.length}</b><span dir="auto">${esc(b.name)}</span><button data-delbook="${esc(b.id)}" class="danger" style="min-height:36px;margin-top:6px;font-size:14px">Remove</button></li>`).join(''):'<li class="empty">Books you open will be kept here, with your page.</li>'}
+$('books').onclick=async e=>{
+  const del=e.target.closest('[data-delbook]');
+  if(del){e.stopPropagation();if(del.dataset.sure){await DB.del('books',del.dataset.delbook);loadBooks()}else{del.dataset.sure=1;del.textContent='Tap again to remove'}return}
+  const li=e.target.closest('li[data-id]');if(li)openBook(books.find(b=>b.id===li.dataset.id));
+};
+$('books').onkeydown=e=>{if(e.key==='Enter'){const li=e.target.closest('li[data-id]');if(li)openBook(books.find(b=>b.id===li.dataset.id))}};
+
+function openBook(b){book=b;$('library').hidden=true;$('reader').hidden=false;$('bookTitle').textContent=b.name;$('readMode').value=pref.readMode;drawShowTr();showPage(b.pos||0)}
+$('back').onclick=()=>{stopSpeak();selbar.style.display='none';$('hlPanel').hidden=true;book=null;$('reader').hidden=true;$('library').hidden=false;loadBooks()};
+let pageTok=0;
+async function showPage(n,autoRead){
+  if(!book)return;n=Math.max(0,Math.min(book.pages.length-1,n));
+  stopSpeak();closePop();const tok=++pageTok;
+  book.pos=n;book.last=Date.now();DB.put('books',book).catch(()=>{});
+  $('pageNo').textContent='Page '+(n+1)+' of '+book.pages.length;
+  $('prev').disabled=$('prev2').disabled=n===0;$('next').disabled=$('next2').disabled=n===book.pages.length-1;
+  const paras=book.pages[n],tr=book.tr[n]||[];
+  $('page').innerHTML=paras.map((p,i)=>`<div class="para ${pref.showTr?'':'only'}" data-i="${i}"><div class="txt t1" data-side="t1" ${langAttr(book.from)}>${renderText(p)}</div><div class="txt t2" data-side="t2" ${langAttr(book.to)} ${pref.showTr?'':'hidden'} id="tr${i}">${tr[i]!=null?renderText(tr[i]):'<span class="wait">Translating…</span>'}</div><div class="ptools"><button data-pp="t1">▶ Original</button><button data-pp="t2">▶ Translation</button><button data-pp="both">▶ Both</button><button data-pp="slow">Both, slowly</button></div></div>`).join('');
+  paintPage();
+  scrollTo({top:$('reader').offsetTop-8,behavior:'auto'});
+  $('rStatus').textContent='';
+  const ok=await translatePage(n,tok,true);
+  if(tok!==pageTok)return;
+  if(autoRead)readPage(autoRead);
+  if(ok&&n+1<book.pages.length)translatePage(n+1,null,false); /* prepare the next page in the background */
+}
+async function translatePage(n,tok,visible){
+  const paras=book.pages[n];book.tr[n]=book.tr[n]||[];
+  let failed=false;
+  for(let i=0;i<paras.length;i++){
+    if(book.tr[n][i]!=null)continue;
+    if(tok&&tok!==pageTok)return false;
+    try{book.tr[n][i]=await Engine.translate(paras[i],book.from,book.to,visible)}
+    catch(e){failed=true;if(visible&&tok===pageTok)$('rStatus').textContent=errText(e);break}
+    if(visible&&tok===pageTok){const el=$('tr'+i);if(el){el.innerHTML=renderText(book.tr[n][i]);paintPage()}}
+  }
+  if(visible&&tok===pageTok&&failed)paras.forEach((p,i)=>{const el=$('tr'+i);if(el&&book.tr[n][i]==null)el.innerHTML='<span class="wait">Not translated.</span>'});
+  DB.put('books',book).catch(()=>{});
+  return !failed;
+}
+function readPage(rateKey){
+  const rate=rateKey==='slow'?pref.slow:pref.rate,mode=$('readMode').value,q=[];
+  document.querySelectorAll('#page .para').forEach(p=>{
+    const a=sentencesOf(p.querySelector('.t1'),book.from),b=sentencesOf(p.querySelector('.t2'),book.to);
+    if(mode==='src')q.push(...a);else if(mode==='tr')q.push(...b);
+    else{const n=Math.max(a.length,b.length);
+      if(Math.abs(a.length-b.length)>1){q.push(...a,...b)}  /* sentence counts differ: read paragraph, then its translation */
+      else for(let i=0;i<n;i++){if(a[i])q.push(a[i]);if(b[i])q.push(b[i])}}
+  });
+  $(rateKey==='slow'?'slowBtn':'readBtn').classList.add('on');
+  speakQueue(q,rate,'book',()=>{if(book&&book.pos<book.pages.length-1)showPage(book.pos+1,rateKey)});
+  $(rateKey==='slow'?'slowBtn':'readBtn').classList.add('on');
+}
+$('readMode').onchange=e=>{pref.readMode=e.target.value;savePref()};
+$('readBtn').onclick=()=>readPage('normal');
+$('slowBtn').onclick=()=>readPage('slow');
+$('stopBtn').onclick=stopSpeak;
+function drawShowTr(){$('showTr').setAttribute('aria-pressed',pref.showTr);$('showTr').textContent=pref.showTr?'Hide translation':'Show translation';document.querySelectorAll('#page .para').forEach(p=>{p.classList.toggle('only',!pref.showTr);p.querySelector('.t2').hidden=!pref.showTr})}
+$('showTr').onclick=()=>{pref.showTr=!pref.showTr;savePref();drawShowTr()};
+$('prev').onclick=$('prev2').onclick=()=>showPage(book.pos-1);
+$('next').onclick=$('next2').onclick=()=>showPage(book.pos+1);
+$('goto').onchange=e=>{const n=parseInt(e.target.value,10);if(n)showPage(n-1);e.target.value=''};
+document.addEventListener('keydown',e=>{if(!book||$('reader').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')showPage(book.pos+1);if(e.key==='ArrowLeft')showPage(book.pos-1)});
+$('page').addEventListener('click',e=>{const w=e.target.closest('.w');if(w&&getSelection().isCollapsed){e.stopPropagation();wordInfo(w)}});
+
+/* ---------- Reading one paragraph ---------- */
+function paraQueue(p,mode){
+  const a=sentencesOf(p.querySelector('.t1'),book.from),b=sentencesOf(p.querySelector('.t2'),book.to);
+  if(mode==='t1')return a;if(mode==='t2')return b;
+  if(Math.abs(a.length-b.length)>1)return [...a,...b];
+  const q=[];for(let i=0;i<Math.max(a.length,b.length);i++){if(a[i])q.push(a[i]);if(b[i])q.push(b[i])}return q;
+}
+$('page').addEventListener('click',e=>{
+  const b=e.target.closest('[data-pp]');if(!b)return;e.stopPropagation();
+  const m=b.dataset.pp;speakQueue(paraQueue(b.closest('.para'),m==='slow'?'both':m),m==='slow'?pref.slow:pref.rate,'para');
+},true);
+
+/* ---------- Highlights ---------- */
+const COLN={y:'Yellow',g:'Green',p:'Pink',b:'Blue'};
+let hlMode=false;
+function paintPage(){
+  if(!book)return;
+  book.hl=book.hl||[];
+  document.querySelectorAll('#page .w').forEach(w=>{w.classList.remove('hl-y','hl-g','hl-p','hl-b');delete w.dataset.hid});
+  for(const h of book.hl){
+    if(h.p!==book.pos)continue;
+    const box=document.querySelector(`#page .para[data-i="${h.i}"] .${h.side}`);if(!box)continue;
+    for(let k=h.a;k<=h.b;k++){const w=box.querySelector(`.w[data-w="${k}"]`);if(w){w.classList.add('hl-'+h.c);w.dataset.hid=h.id}}
+  }
+  $('hlCount').textContent=book.hl.length;
+  const t1=document.createElement('div');t1.innerHTML=[...document.querySelectorAll('#page .t1')].map(x=>x.innerHTML).join(' ');
+  $('pageFm').innerHTML='<span class="fmwhy">This page (original): </span>'+formality(t1,book.from);
+  document.querySelectorAll('#page .t1').forEach(x=>formality(x,book.from));
+  document.querySelectorAll('#page .t2').forEach(x=>formality(x,book.to));
+  if(!$('hlPanel').hidden)drawHlList();
+}
+function addHl(box,a,b,c){
+  const para=box.closest('.para');const words=[...box.querySelectorAll('.w')].filter(w=>+w.dataset.w>=a&&+w.dataset.w<=b);
+  if(!words.length)return;
+  /* the saved text runs from the first to the last chosen word */
+  const r=document.createRange();r.setStartBefore(words[0]);r.setEndAfter(words[words.length-1]);
+  book.hl=(book.hl||[]).filter(h=>!(h.p===book.pos&&h.i===+para.dataset.i&&h.side===box.dataset.side&&h.a<=b&&h.b>=a));
+  book.hl.push({id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),p:book.pos,i:+para.dataset.i,side:box.dataset.side,a,b,c,text:r.toString().trim(),note:'',t:Date.now()});
+  DB.put('books',book).catch(()=>{});paintPage();
+}
+function delHl(id){book.hl=book.hl.filter(h=>h.id!==id);DB.put('books',book).catch(()=>{});paintPage()}
+function drawHlColors(){document.querySelectorAll('#hlColors .dot').forEach(d=>d.setAttribute('aria-pressed',d.dataset.c===pref.hlColor))}
+$('hlColors').onclick=e=>{const d=e.target.closest('.dot');if(d){pref.hlColor=d.dataset.c;savePref();drawHlColors()}};
+$('hlMode').onclick=()=>{hlMode=!hlMode;$('hlMode').setAttribute('aria-pressed',hlMode);$('hlMode').textContent='Highlighter: '+(hlMode?'on':'off');document.body.classList.toggle('hlmode',hlMode)};
+drawHlColors();
+/* Highlighter on: tapping a sentence highlights (or un-highlights) the whole sentence */
+$('page').addEventListener('click',e=>{
+  if(!hlMode||e.target.closest('button'))return;
+  const s=e.target.closest('.s'),box=s&&s.closest('.txt');if(!s||!box)return;
+  e.stopPropagation();e.preventDefault();
+  const ws=s.querySelectorAll('.w');if(!ws.length)return;
+  const hid=ws[0].dataset.hid;if(hid&&[...ws].every(w=>w.dataset.hid===hid)){delHl(hid);return}
+  addHl(box,+ws[0].dataset.w,+ws[ws.length-1].dataset.w,pref.hlColor);
+},true);
+/* Selecting text shows a small toolbar */
+const selbar=$('selbar');let selInfo=null;
+function readSel(){
+  const sel=getSelection();if(!sel||sel.isCollapsed||!book||$('reader').hidden)return null;
+  const box=sel.anchorNode&&(sel.anchorNode.nodeType===1?sel.anchorNode:sel.anchorNode.parentElement).closest('#page .txt');
+  if(!box)return null;
+  const ws=[...box.querySelectorAll('.w')].filter(w=>sel.containsNode(w,true));
+  if(!ws.length)return null;
+  return {box,a:+ws[0].dataset.w,b:+ws[ws.length-1].dataset.w,text:sel.toString().trim(),hid:ws.map(w=>w.dataset.hid).find(Boolean),rect:sel.getRangeAt(0).getBoundingClientRect()};
+}
+let selT;
+document.addEventListener('selectionchange',()=>{clearTimeout(selT);selT=setTimeout(()=>{
+  selInfo=readSel();
+  if(!selInfo){selbar.style.display='none';return}
+  closePop();selbar.style.display='flex';$('selDel').hidden=!selInfo.hid;
+  const r=selInfo.rect;selbar.style.left=Math.max(12,Math.min(r.left,innerWidth-selbar.offsetWidth-12))+'px';
+  const below=r.bottom+10+selbar.offsetHeight<innerHeight;selbar.style.top=(below?r.bottom+10:Math.max(12,r.top-selbar.offsetHeight-10))+'px';
+},250)});
+selbar.addEventListener('mousedown',e=>e.preventDefault());
+selbar.onclick=async e=>{
+  const b=e.target.closest('button');if(!b||!selInfo)return;
+  const {box,a,b:bb,text,hid}=selInfo,lang=box.dataset.side==='t1'?book.from:book.to,other=box.dataset.side==='t1'?book.to:book.from;
+  if(b.dataset.c){addHl(box,a,bb,b.dataset.c);getSelection().removeAllRanges()}
+  else if(b.id==='selDel'&&hid){delHl(hid);getSelection().removeAllRanges()}
+  else if(b.id==='selRead')speakQueue([{text,lang}],pref.rate,'sel');
+  else if(b.id==='selTr'){try{const t=await Engine.translate(text,lang,other,true);$('rStatus').textContent=LANGS[other].name+': '+t;speakQueue([{text,lang},{text:t,lang:other}],pref.rate,'sel')}catch(err){$('rStatus').textContent=errText(err)}}
+  if(b.dataset.c||b.id==='selDel')selbar.style.display='none';
+};
+/* Highlights list */
+function drawHlList(){
+  const list=(book.hl||[]).slice().sort((x,y)=>x.p-y.p||x.i-y.i||(x.side>y.side?1:-1)||x.a-y.a);
+  $('hlList').innerHTML=list.length?list.map(h=>`<li class="c-${h.c}" data-id="${h.id}"><div class="meta">Page ${h.p+1} · ${h.side==='t1'?'original':'translation'} · ${COLN[h.c]}</div><div ${langAttr(h.side==='t1'?book.from:book.to)}>${esc(h.text)}</div><input type="text" placeholder="Add a note" value="${esc(h.note||'')}" data-note="${h.id}" aria-label="Note"><div class="play"><button data-go="${h.id}">Go to page</button><button data-say="${h.id}">▶ Hear</button><button data-sayboth="${h.id}">▶ Hear with translation</button><button data-rm="${h.id}" class="danger">Remove</button></div></li>`).join(''):'<li class="empty">No highlights yet.</li>';
+}
+$('hlShow').onclick=()=>{$('hlPanel').hidden=!$('hlPanel').hidden;if(!$('hlPanel').hidden){drawHlList();$('hlPanel').scrollIntoView({block:'nearest'})}};
+$('hlList').addEventListener('change',e=>{const id=e.target.dataset.note;if(id){const h=book.hl.find(x=>x.id===id);if(h){h.note=e.target.value;DB.put('books',book).catch(()=>{})}}});
+async function hlSpeech(h,both){
+  const lang=h.side==='t1'?book.from:book.to,other=h.side==='t1'?book.to:book.from,q=[{text:h.text,lang}];
+  if(both){try{h.tr=h.tr||await Engine.translate(h.text,lang,other,true);q.push({text:h.tr,lang:other})}catch(e){}}
+  return q;
+}
+$('hlList').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const id=b.dataset.go||b.dataset.say||b.dataset.sayboth||b.dataset.rm,h=book.hl.find(x=>x.id===id);if(!h)return;
+  if(b.dataset.go){await showPage(h.p);const w=document.querySelector(`.w[data-hid="${h.id}"]`);if(w)w.scrollIntoView({block:'center'})}
+  else if(b.dataset.rm){delHl(id)}
+  else speakQueue(await hlSpeech(h,!!b.dataset.sayboth),pref.rate,'hl');
+});
+$('hlReadAll').onclick=async()=>{
+  const list=(book.hl||[]).slice().sort((x,y)=>x.p-y.p||x.i-y.i||x.a-y.a),q=[];
+  for(const h of list)q.push(...await hlSpeech(h,true));
+  speakQueue(q,pref.rate,'hl');
+};
+
+/* ============ SETTINGS ============ */
+$('engSel').value=['auto','google','device'].includes(pref.eng)?pref.eng:'auto';$('gkey').value=pref.gkey||'';
+$('engSel').onchange=e=>{pref.eng=e.target.value;savePref()};
+$('gkey').onchange=e=>{pref.gkey=e.target.value.trim();savePref()};
+$('wipe').onclick=async e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete everything';return}await DB.clear('items');await DB.clear('books');items=[];cur=null;$('result').hidden=true;drawHist();loadBooks();b.textContent='Everything was deleted.';delete b.dataset.sure};
+
+loadItems();loadBooks();showEngine();
+addEventListener('online',showEngine);addEventListener('offline',showEngine);
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
